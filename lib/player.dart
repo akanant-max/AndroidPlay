@@ -169,7 +169,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _ss(() => playing = v);
         Native.setAutoPip(v && store.autoPip, _aspectValue());
         if (v) {
-          _poke();
+          _keepAlive();
         } else {
           hideT?.cancel();
           ui.value = true;
@@ -499,6 +499,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _tgtT = Timer(const Duration(milliseconds: 800), () => _tgt = null);
     _seekTo(t);
     _flash('${_acc > 0 ? '+' : '−'}${_acc.abs()} s   ${fmt(t)}');
+    _keepAlive();
   }
 
   void _scrubStart() {
@@ -520,7 +521,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (!store.fastScrub) await _hr('default');
     scrubbing = false;
     _seekTo(t);
-    _poke();
+    _keepAlive();
   }
 
   // ------------------------------------------------------------ overlay
@@ -529,6 +530,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     osdN.value = s;
     osdT?.cancel();
     osdT = Timer(Duration(milliseconds: ms), () => osdN.value = null);
+  }
+
+  /// Restart the hide timer only if the controls are already showing.
+  /// Seeking, speed and volume changes never pop the controls up.
+  void _keepAlive() {
+    if (ui.value) _poke();
   }
 
   void _poke() {
@@ -793,7 +800,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (c.time > s + 1) {
         _seekTo(Duration(milliseconds: (c.time * 1000).round()));
         _flash(c.title);
-        _poke();
+        _keepAlive();
         return;
       }
     }
@@ -959,7 +966,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     } else {
       return KeyEventResult.ignored;
     }
-    _poke();
+    _keepAlive();
     return KeyEventResult.handled;
   }
 
