@@ -101,7 +101,7 @@ class ArtThumb extends StatelessWidget {
             final placeholder = Container(
               color: const Color(0xFF1A1A22),
               alignment: Alignment.center,
-              child: Icon(icon ?? Icons.movie_outlined, color: Colors.white24, size: 34),
+              child: Icon(icon ?? (item?.isAudio == true ? Icons.music_note : Icons.movie_outlined), color: Colors.white24, size: 34),
             );
             return Stack(fit: StackFit.expand, children: [
               if (path == null)

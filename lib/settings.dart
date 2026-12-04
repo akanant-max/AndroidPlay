@@ -115,6 +115,10 @@ class SettingsPage extends StatelessWidget {
             ),
             head('Library'),
             sw('Scan for changes when the app opens', store.scanOnStart, (v) => store.scanOnStart = v),
+            sw('Include music', store.musicOn, (v) {
+              store.musicOn = v;
+              Future.microtask(() => store.rescan(ask: true));
+            }, sub: 'MP3, FLAC, M4A, OGG, Opus, WAV and more show up under Music'),
             sw('Make thumbnails from video frames', store.thumbsOn, (v) {
               store.thumbsOn = v;
               if (v) thumbs.resume();

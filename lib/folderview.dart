@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import 'collections.dart';
 import 'models.dart';
+import 'music.dart';
 import 'pages.dart';
 import 'platform.dart';
 import 'store.dart';
@@ -79,10 +80,18 @@ class _FolderViewPageState extends State<FolderViewPage> {
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const CollectionPage(id: null))),
             ),
+            if (store.music.isNotEmpty)
+              TileData(
+                id: 'x:music',
+                title: 'Music',
+                subtitle: '${store.music.length} songs · ${musicAlbums().length} albums',
+                icon: Icons.library_music_outlined,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MusicPage())),
+              ),
             TileData(
               id: 'x:all',
               title: 'All videos',
-              subtitle: '${store.visible.length} videos',
+              subtitle: '${store.videos.length} videos',
               icon: Icons.video_library_outlined,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AllVideosPage())),
             ),

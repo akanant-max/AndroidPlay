@@ -25,6 +25,19 @@ String showKey(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')
 bool isVideo(String path) =>
     videoExts.contains(p.extension(path).toLowerCase().replaceFirst('.', ''));
 
+/// Video, or music when music is switched on.
+bool isMedia(String path) => isVideo(path) || (store.musicOn && isAudioPath(path));
+
+/// Phone system sounds and voice notes are not music.
+bool _junkAudio(String path, int size) {
+  if (size < 150 * 1024) return true;
+  final l = path.toLowerCase();
+  for (final d in ['notifications', 'ringtones', 'alarms', 'ui', 'voice notes', 'call recordings', 'recordings']) {
+    if (l.contains('${p.separator}$d${p.separator}') || l.contains('${p.separator}whatsapp voice notes')) return true;
+  }
+  return false;
+}
+
 Future<bool> hasStorage() async {
   if (!Platform.isAndroid) return true;
   if (await Permission.manageExternalStorage.isGranted) return true;
@@ -50,6 +63,10 @@ String _folderShow(String path) {
 
 Item buildItem(String path, int size, int mtime) {
   final base = p.basenameWithoutExtension(path);
+  if (isAudioPath(path)) {
+    // music: keep the file name (track numbers sort naturally)
+    return Item(path: path, title: base.replaceAll('_', ' ').trim(), size: size, added: mtime);
+  }
   final pr = parseName(base);
   if (pr.season != null && pr.episode != null) {
     final show = pr.title.isNotEmpty ? pr.title : _folderShow(path);
@@ -110,6 +127,7 @@ class Store extends ChangeNotifier {
       resume = true,
       landscape = true,
       autoSkipIntro = false,
+      musicOn = true,
       autoPip = true,
       subBox = false,
       libassOn = true,
@@ -160,6 +178,7 @@ class Store extends ChangeNotifier {
         resume = g('resume', resume);
         landscape = g('landscape', landscape);
         autoSkipIntro = g('autoSkipIntro', autoSkipIntro);
+        musicOn = g('musicOn', musicOn);
         autoPip = g('autoPip', autoPip);
         subBox = g('subBox', subBox);
         libassOn = g('libassOn', libassOn);
@@ -247,7 +266,7 @@ class Store extends ChangeNotifier {
           'hwdec': hwdec, 'layout': layout, 'alang': alang, 'slang': slang,
           'fastScrub': fastScrub, 'autoNext': autoNext, 'thumbsOn': thumbsOn,
           'scanOnStart': scanOnStart, 'resume': resume, 'landscape': landscape,
-          'autoSkipIntro': autoSkipIntro, 'autoPip': autoPip, 'subBox': subBox,
+          'autoSkipIntro': autoSkipIntro, 'musicOn': musicOn, 'autoPip': autoPip, 'subBox': subBox,
           'libassOn': libassOn, 'crashes': crashes, 'wheelSeek': wheelSeek,
           'seekStep': seekStep, 'nextBeforeEnd': nextBeforeEnd,
           'gridSize': gridSize, 'movieSort': movieSort, 'showSort': showSort,
@@ -497,8 +516,9 @@ class Store extends ChangeNotifier {
                   path.contains('${p.separator}Android${p.separator}')) {
                 continue;
               }
-              if (!isVideo(path)) continue;
+              if (!isMedia(path)) continue;
               final st = await e.stat();
+              if (isAudioPath(path) && _junkAudio(path, st.size)) continue;
               if (p.basename(path).toLowerCase().contains('sample') &&
                   st.size < 100 * 1024 * 1024) {
                 continue;
@@ -545,7 +565,9 @@ class Store extends ChangeNotifier {
 
   // ---------------------------------------------------------- views
   Iterable<Item> get visible => items.where((i) => !hidden.contains(i.path));
-  List<Item> get movies => visible.where((i) => !i.isEpisode).toList();
+  List<Item> get movies => visible.where((i) => !i.isEpisode && !i.isAudio).toList();
+  List<Item> get music => visible.where((i) => i.isAudio).toList();
+  Iterable<Item> get videos => visible.where((i) => !i.isAudio);
 
   Map<String, List<Item>> get shows {
     final cached = _shows;
@@ -583,10 +605,16 @@ class Store extends ChangeNotifier {
       final sib = Directory(p.dirname(path))
           .listSync()
           .whereType<File>()
-          .where((f) => isVideo(f.path))
+          .where((f) => isMedia(f.path))
           .map((f) => f.path == path ? me : adhoc(f.path))
           .toList();
-      if (me.isEpisode) {
+      if (me.isAudio) {
+        // a song opened from outside: play the rest of its folder too
+        final songs = sib.where((x) => x.isAudio).toList()
+          ..sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
+        final i = songs.indexWhere((x) => x.path == path);
+        if (i >= 0) return (songs, i);
+      } else if (me.isEpisode) {
         final same = sib
             .where((x) => x.isEpisode && showKey(x.show!) == showKey(me.show!))
             .toList()
@@ -617,6 +645,7 @@ class Store extends ChangeNotifier {
     progress.forEach((path, pr) {
       final it = byPath[path];
       if (it != null &&
+          !it.isAudio &&
           !hidden.contains(path) &&
           !pr.watched &&
           pr.pos > 15000 &&
@@ -651,7 +680,7 @@ class Store extends ChangeNotifier {
     return [for (final e in out.take(20)) e.key];
   }
 
-  List<Item> recent() => visible.take(30).toList();
+  List<Item> recent() => videos.take(30).toList();
 
   int resumeIndex(List<Item> eps) {
     var best = -1, bu = 0;

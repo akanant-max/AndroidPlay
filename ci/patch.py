@@ -37,6 +37,7 @@ filters = '''
                 <data android:scheme="content"/>
                 <data android:scheme="file"/>
                 <data android:mimeType="video/*"/>
+                <data android:mimeType="audio/*"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

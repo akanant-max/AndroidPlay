@@ -31,7 +31,9 @@ String? localArt(Item it) {
     final d = p.dirname(it.path);
     final b = p.basenameWithoutExtension(it.path);
     final names = ['$b-poster', '$b-thumb', b];
-    if (!it.isEpisode &&
+    if (it.isAudio) {
+      names.addAll(['cover', 'folder', 'front', 'album', 'albumart', 'AlbumArtSmall']);
+    } else if (!it.isEpisode &&
         store.items.where((x) => p.dirname(x.path) == d).length == 1) {
       names.addAll(['poster', 'folder', 'cover']);
     }

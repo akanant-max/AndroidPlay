@@ -1,3 +1,13 @@
+const audioExts = {
+  'mp3', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'wma', 'ape',
+  'aiff', 'aif', 'alac', 'mka', 'wv', 'dsf', 'mpc',
+};
+
+bool isAudioPath(String path) {
+  final dot = path.lastIndexOf('.');
+  return dot >= 0 && audioExts.contains(path.substring(dot + 1).toLowerCase());
+}
+
 class Item {
   final String path, title;
   final int? year, season, episode;
@@ -17,6 +27,7 @@ class Item {
   });
 
   bool get isEpisode => show != null && season != null && episode != null;
+  bool get isAudio => isAudioPath(path);
 
   String get epLabel =>
       'S${season.toString().padLeft(2, '0')}E${episode.toString().padLeft(2, '0')}';

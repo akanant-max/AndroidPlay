@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'collections.dart';
 import 'folderview.dart';
 import 'models.dart';
+import 'music.dart';
 import 'platform.dart';
 import 'settings.dart';
 import 'sources.dart';
@@ -182,7 +183,7 @@ class _HomePageState extends State<HomePage> {
                       onPressed: () => Navigator.of(context)
                           .push(MaterialPageRoute(builder: (_) => const AllVideosPage())),
                       icon: const Icon(Icons.video_library_outlined),
-                      label: Text('All videos (${store.visible.length})'),
+                      label: Text('All videos (${store.videos.length})'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context)
@@ -190,6 +191,13 @@ class _HomePageState extends State<HomePage> {
                       icon: const Icon(Icons.account_tree_outlined),
                       label: const Text('Browse by folder'),
                     ),
+                    if (store.music.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => const MusicPage())),
+                        icon: const Icon(Icons.library_music_outlined),
+                        label: Text('Music (${store.music.length})'),
+                      ),
                   ]),
                 ),
                 if (!selecting)
@@ -226,7 +234,7 @@ class _AllVideosPageState extends State<AllVideosPage> {
       listenable: store,
       builder: (context, _) {
         final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty).toList();
-        final list = store.visible.where((i) {
+        final list = store.videos.where((i) {
           if (words.isEmpty) return true;
           final t = '${i.name} ${i.detail} ${p.basename(i.path)}'.toLowerCase();
           return words.every(t.contains);
@@ -327,6 +335,7 @@ class _SearchPageState extends State<SearchPage> {
     final shows = <MapEntry<String, List<Item>>>[];
     final movies = <Item>[];
     final eps = <Item>[];
+    final songs = <Item>[];
     if (words.isNotEmpty) {
       store.shows.forEach((k, v) {
         if (hit(v.first.show!)) shows.add(MapEntry(k, v));
@@ -337,6 +346,8 @@ class _SearchPageState extends State<SearchPage> {
               !hit(i.show!)) {
             eps.add(i);
           }
+        } else if (i.isAudio) {
+          if (hit('${i.title} ${p.basename(p.dirname(i.path))}')) songs.add(i);
         } else if (hit('${i.name} ${p.basename(i.path)}')) {
           movies.add(i);
         }
@@ -380,7 +391,7 @@ class _SearchPageState extends State<SearchPage> {
       ),
       body: words.isEmpty
           ? const EmptyState(Icons.search, 'Type to search your library.')
-          : (shows.isEmpty && movies.isEmpty && eps.isEmpty)
+          : (shows.isEmpty && movies.isEmpty && eps.isEmpty && songs.isEmpty)
               ? const EmptyState(Icons.search_off, 'Nothing found.')
               : ListView(children: [
                   if (shows.isNotEmpty) head('Shows'),
@@ -388,6 +399,8 @@ class _SearchPageState extends State<SearchPage> {
                     row(showTile(context, s.key, s.value)),
                   if (movies.isNotEmpty) head('Movies'),
                   for (final m in movies) row(itemTile(context, m)),
+                  if (songs.isNotEmpty) head('Music'),
+                  for (var k = 0; k < songs.length && k < 100; k++) TrackRow(songs, k),
                   if (eps.isNotEmpty) head('Episodes'),
                   for (final e in eps.take(100))
                     row(itemTile(context, e, subtitle: '${e.show} · ${e.detail}')),

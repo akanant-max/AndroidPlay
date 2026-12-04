@@ -151,7 +151,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     idx = widget.index;
     store.playerStarting();
-    landscapeLock = store.landscape;
+    landscapeLock = store.landscape && !widget.queue[widget.index].isAudio;
     thumbs.paused = true;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _applyOrientation();
@@ -167,7 +167,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }),
       player.stream.playing.listen((v) {
         _ss(() => playing = v);
-        Native.setAutoPip(v && store.autoPip, _aspectValue());
+        Native.setAutoPip(v && store.autoPip && !_item.isAudio, _aspectValue());
         if (v) {
           _keepAlive();
         } else {
@@ -176,6 +176,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
       }),
       player.stream.buffering.listen((v) => _ss(() => buffering = v)),
+      player.stream.width.listen((_) => _ss(() {})),
       player.stream.rate.listen((v) => _ss(() => rate = v)),
       player.stream.completed.listen((v) {
         if (v) _onCompleted();
@@ -1440,6 +1441,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       fit: fit,
       aspectRatio: aspect,
       fill: Colors.black,
+      // music keeps playing in the background and lets the screen sleep
+      pauseUponEnteringBackgroundMode: !_item.isAudio,
+      wakelock: !_item.isAudio,
       subtitleViewConfiguration: store.libassOn
           ? const SubtitleViewConfiguration(visible: false)
           : SubtitleViewConfiguration(
@@ -1482,6 +1486,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               onVerticalDragEnd: (_) => _vMode = 0,
               child: Stack(fit: StackFit.expand, children: [
                 Positioned.fill(child: IgnorePointer(child: videoView)),
+                if (_item.isAudio && (player.state.width ?? 0) == 0)
+                  Positioned.fill(child: IgnorePointer(child: _audioArt())),
                 if (buffering)
                   const IgnorePointer(child: Center(child: CircularProgressIndicator())),
                 ValueListenableBuilder<String?>(
@@ -1538,6 +1544,49 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               ]),
             ));
           }),
+        );
+      },
+    );
+  }
+
+  /// Shown for songs without embedded cover art.
+  Widget _audioArt() {
+    final it = _item;
+    return ListenableBuilder(
+      listenable: thumbs,
+      builder: (context, _) {
+        final art = thumbs.artFor(it);
+        final side = (_h * 0.42).clamp(140.0, 320.0).toDouble();
+        return Container(
+          color: const Color(0xFF0E0E12),
+          alignment: Alignment.center,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                width: side,
+                height: side,
+                child: art == null
+                    ? Container(
+                        color: const Color(0xFF1A1A22),
+                        child: Icon(Icons.music_note, size: side * 0.45, color: Colors.white30),
+                      )
+                    : Image.file(File(art), fit: BoxFit.cover, gaplessPlayback: true),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Text(it.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+            ),
+            const SizedBox(height: 4),
+            Text(p.basename(p.dirname(it.path)),
+                style: const TextStyle(color: Colors.white54)),
+          ]),
         );
       },
     );

@@ -181,7 +181,7 @@ class _BrowserPageState extends State<BrowserPage> {
           ..sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
         final fs = all.whereType<File>().where((x) {
           final ext = p.extension(x.path).toLowerCase().replaceFirst('.', '');
-          return _subs ? subExts.contains(ext) : videoExts.contains(ext);
+          return _subs ? subExts.contains(ext) : isMedia(x.path);
         }).toList()
           ..sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
         entries = [...dirs, ...fs];
